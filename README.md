@@ -1,93 +1,281 @@
-# gitlab-profile
+# <img src=".gitlab/gitlab.png" alt="gitlab" height="30"/> Gitlab
 
-Dokumentacja dla przestrzeni pl.rachuna-net w gitlab.com
+::include{file=repositories.md}
 
-## Getting started
+---
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## 📋 Opis biznesowy
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+Projekt `gitlab-com` stanowi kompletną infrastrukturę-jako-kod (IaC) dla przestrzeni organizacyjnej **dev.rachuna** na platformie GitLab.com. Obejmuje dwa główne obszary:
 
-## Add your files
+1. **Zarządzanie strukturą GitLab** (`iac-gitlab`) – deklaratywna definicja całej hierarchii grup, projektów, zmiennych CI/CD, etykiet, odznak i uprawnień dla organizacji `dev.rachuna` przy użyciu OpenTofu (Terraform-compatible).
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+2. **Automatyzacja GitLab Runnerów** (`ansible`) – konfiguracja i hardening trzech dedykowanych maszyn CI/CD runner, które realizują pipelines dla projektów w ramach organizacji.
+
+### Cel projektu
+
+- Zarządzanie strukturą organizacji `dev.rachuna` na GitLab.com w sposób deklaratywny i wersjonowany
+- Standaryzacja środowiska CI/CD poprzez dedykowane self-hosted runnery
+- Centralizacja zarządzania sekretami przez integrację z HashiCorp Vault
+- Automatyzacja aktualizacji zależności przez Renovate
+
+### Założenia architektoniczne
+
+- **Infrastructure-as-Code** – każdy zasób GitLab i każda konfiguracja serwera opisana w kodzie (OpenTofu / Ansible)
+- **Modularność** – reużywalne moduły OpenTofu oraz role Ansible przechowywane w dedykowanych repozytoriach `artifacts/`
+- **Sekrety z Vault** – żadne hasła ani tokeny nie trafiają do repozytorium; wszystkie pobierane z HashiCorp Vault w runtime
+- **GitOps** – zmiany infrastruktury wdrażane przez pipeline CI/CD na gałęzi `main`
+- **Conventional Commits + Semantic Versioning** – spójne konwencje commitów i wersjonowania we wszystkich repozytoriach
+
+---
+
+## 🌐 Architektura sieciowa klastra
+
+![Architektura sieciowa klastra](docs/network-architecture.drawio.svg)
+
+---
+
+## Topologia fizyczna
+
+Infrastruktura składa się z trzech dedykowanych maszyn GitLab Runner zlokalizowanych w sieci wewnętrznej `rachuna.dev`:
+
+| Hostname | IP Address | Rola |
+|---|---|---|
+| `gitlab-runner-1002` | `10.3.1.2` | GitLab Runner Node |
+| `gitlab-runner-1003` | `10.3.1.3` | GitLab Runner Node |
+| `gitlab-runner-1004` | `10.3.1.4` | GitLab Runner Node |
+| `vault.rachuna.dev` | `10.3.1.254` | HashiCorp Vault (sekret management) |
+| `storage` | `storage.rachuna.dev` | NFS – cache dla runnerów |
+
+**Cache NFS:**
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/dev.rachuna/infrastructure/gitlab-com/gitlab-profile.git
-git branch -M main
-git push -uf origin main
+storage.rachuna.dev:/volume1/GITLAB_RUNNER_CACHE → /cache (nfs4, rw, soft)
 ```
 
-## Integrate with your tools
+Wszystkie trzy runnery współdzielą wspólny cache NFS, co eliminuje pobieranie tych samych artefaktów przy kolejnych uruchomieniach pipeline.
 
-* [Set up project integrations](https://gitlab.com/dev.rachuna/infrastructure/gitlab-com/gitlab-profile/-/settings/integrations)
+---
 
-## Collaborate with your team
+## 🏗️ Architektura logiczna
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+### Hierarchia GitLab (zarządzana przez `iac-gitlab`)
 
-## Test and Deploy
+```
+dev.rachuna/                         [Main Group – visibility: public]
+│
+├── gitlab-profile                       [Project – dokumentacja przestrzeni]
+├── platform-policies                    [Project – polityki jako kod (Policy as Code)]
+│
+├── devtools/                            [Group – narzędzia dla deweloperów]
+│   └── vagrant                          [Project – środowisko lokalne VirtualBox]
+│
+├── infrastructure/                      [Group – zarządzanie infrastrukturą IaC]
+│   ├── gitlab-com/                      [Subgroup – infrastruktura GitLab.com]
+│   │   ├── gitlab-profile               [Project – ten projekt]
+│   │   ├── ansible                      [Project – konfiguracja runnerów]
+│   │   └── iac-gitlab                   [Project – IaC struktury GitLab]
+│   ├── vault-rachuna-dev/               [Subgroup – IaC dla HashiCorp Vault]
+│   └── pve-rachuna-dev/                 [Subgroup – IaC dla Proxmox VE]
+│
+├── artifacts/                           [Group – centralne repozytorium artefaktów]
+│   ├── ansible-roles/                   [Subgroup – reużywalne role Ansible]
+│   ├── containers/                      [Subgroup – obrazy kontenerów Docker]
+│   └── opentofu/                        [Subgroup – reużywalne moduły OpenTofu]
+│
+├── apps/                                [Group – aplikacje i usługi]
+│   ├── vault-scrapper                   [Project – Node.js/Astro scraper dla Vault]
+│   └── docs                             [Project – dokumentacja projektu (Astro)]
+│
+├── flows/                               [Group – współdzielone workflow CI/CD]
+│   └── gitlab                           [Project – szablony pipeline GitLab CI]
+│
+├── ai/                                  [Group – infrastruktura AI]
+│   └── openclaw/                        [Subgroup – agenci AI (OpenClaw platform)]
+│
+└── cicd/                                [Group – centralne CI/CD]
+    └── gitlab-ci                        [Project – centralne procesy CI/CD]
+```
 
-Use the built-in continuous integration in GitLab.
+### Stack technologiczny
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+| Warstwa | Technologia | Zastosowanie |
+|---|---|---|
+| IaC GitLab | OpenTofu 1.10.5+ / GitLab provider 18.8.2 | Zarządzanie obiektami GitLab |
+| Automatyzacja | Ansible 2.11+ | Konfiguracja runner machines |
+| Sekrety | HashiCorp Vault 5.6.0 (provider) | Tokeny, certyfikaty TLS |
+| Cache CI/CD | NFS4 | Współdzielony cache runnerów |
+| Deps updates | Renovate | Automatyczne aktualizacje zależności |
+| Konteneryzacja | Docker (devcontainer) | Środowisko developerskie |
 
-***
+### Integracja z HashiCorp Vault
 
-# Editing this README
+Wszystkie wrażliwe dane (tokeny, klucze SSH, certyfikaty TLS) pobierane są z Vault w czasie wykonania:
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+```
+vault-1005.rachuna.dev:8200
+  └── dev.rachuna/
+      ├── auth/gitlab.com          → GITLAB_TOKEN, GITLAB_SSH_KEY
+      └── auth/vault.rachuna.dev → VAULT_TOKEN
+```
 
-## Suggestions for a good README
+### Ansible Role Stack (kolejność wykonania)
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+| # | Role | Typ | Opis |
+|---|---|---|---|
+| 1 | `set-timezone` | External | Timezone, locale, język |
+| 2 | `users-management` | External | Konta użytkowników, klucze SSH |
+| 3 | `sudo` | External | Polityki sudo |
+| 4 | `set-hostname` | External | FQDN hostname |
+| 5 | `install-packages` | External | Pakiety systemowe (APT) |
+| 6 | `certificates` | Local | Certyfikaty TLS z Vault |
+| 7 | `gitlab-runner` | Local | Instalacja i rejestracja runnera |
 
-## Name
-Choose a self-explaining name for your project.
+External roles pobierane z `gitlab.com/dev.rachuna/artifacts/ansible-roles/` (wersja `1.0.0`).
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+---
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+## 📁 Struktura repozytorium
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+```
+gitlab-com/
+├── gitlab-profile/          # Ten projekt – dokumentacja i portfolio
+│   ├── README.md            # Ten plik
+│   ├── docs/
+│   │   ├── gitlab.png
+│   │   └── logo.png
+│   ├── CONTRIBUTING.md
+│   └── LICENCE
+│
+├── ansible/                 # Automatyzacja konfiguracji GitLab Runner
+│   ├── playbooks/
+│   │   ├── install.yml      # Główny playbook
+│   │   ├── test_connection.yml
+│   │   └── roles/
+│   │       ├── gitlab-runner/   # Local role
+│   │       └── certificates/    # Local role
+│   ├── inventory/
+│   │   ├── hosts.yml            # gitlab-runner-1002/1003/1004
+│   │   ├── group_vars/all/      # Zmienne globalne
+│   │   └── host_vars/           # Zmienne per-host
+│   ├── requirements.yml         # External roles (versioned)
+│   └── README.md
+│
+└── iac-gitlab/              # IaC zarządzania strukturą GitLab
+    ├── _providers.tf.json   # GitLab + Vault providers
+    ├── _locals.tf.json
+    ├── _data.tf.json        # Data sources z Vault
+    ├── dev.rachuna.tf.json
+    ├── dev.rachuna/      # Główny moduł OpenTofu
+    │   ├── gitlab-profile.tf.json
+    │   ├── devtools.tf
+    │   ├── infrastructure.tf
+    │   ├── artifacts.tf
+    │   ├── apps.tf
+    │   ├── flows.tf
+    │   ├── ai.tf
+    │   ├── cicd.tf
+    │   ├── platform-policies.tf
+    │   ├── devtools/        # Nested module
+    │   ├── infrastructure/  # Nested module
+    │   ├── artifacts/       # Nested module
+    │   ├── apps/            # Nested module
+    │   ├── flows/           # Nested module
+    │   ├── ai/              # Nested module
+    │   └── cicd/            # Nested module
+    ├── data/                # Dane konfiguracyjne (labels, badges)
+    ├── .devcontainer/       # DevContainer (OpenTofu + zsh)
+    └── README.md
+```
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+---
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+## 🔧 Quick Start
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+### Wymagania wstępne
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+- Dostęp do HashiCorp Vault (`vault-1005.rachuna.dev:8200`)
+- Token GitLab z uprawnieniami Owner dla grupy `dev.rachuna`
+- OpenTofu ≥ 1.10.5 lub Terraform ≥ 1.10.5 (dla `iac-gitlab`)
+- Ansible ≥ 2.11 (dla `ansible`)
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+### iac-gitlab – zarządzanie strukturą GitLab
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+```bash
+# 1. Klonuj repozytorium
+git clone https://gitlab.com/dev.rachuna/infrastructure/gitlab-com/iac-gitlab.git
+cd iac-gitlab
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+# 2. Ustaw zmienne środowiskowe (Vault i GitLab)
+export VAULT_ADDR="https://vault-1005.rachuna.dev:8200"
+export VAULT_TOKEN="<token>"
+export GITLAB_TOKEN="<token>"
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+# 3. Inicjalizacja OpenTofu
+tofu init
+
+# 4. Plan – podgląd zmian
+tofu plan
+
+# 5. Wdrożenie
+tofu apply
+```
+
+### ansible – konfiguracja GitLab Runnerów
+
+```bash
+# 1. Klonuj repozytorium
+git clone https://gitlab.com/dev.rachuna/infrastructure/gitlab-com/ansible.git
+cd ansible
+
+# 2. Instalacja external roles
+ansible-galaxy role install -f -r requirements.yml -p playbooks/roles
+
+# 3. Test połączenia z hostami
+ansible-playbook playbooks/test_connection.yml -i inventory/hosts.yml
+
+# 4. Dry-run (podgląd zmian)
+ansible-playbook playbooks/install.yml -i inventory/hosts.yml --check
+
+# 5. Pełna instalacja
+ansible-playbook playbooks/install.yml -i inventory/hosts.yml
+
+# 6. Uruchomienie wybranej roli
+ansible-playbook playbooks/install.yml -i inventory/hosts.yml -t gitlab-runner
+```
+
+---
+
+## 📚 External References
+
+| Zasób | URL |
+|---|---|
+| GitLab – dev.rachuna | [gitlab.com/dev.rachuna](https://gitlab.com/dev.rachuna) |
+| OpenTofu module – gitlab-group | [artifacts/opentofu/gitlab-group](https://gitlab.com/dev.rachuna/artifacts/opentofu/gitlab-group) |
+| OpenTofu module – gitlab-project | [artifacts/opentofu/gitlab-project](https://gitlab.com/dev.rachuna/artifacts/opentofu/gitlab-project) |
+| Ansible roles – zestaw ról | [artifacts/ansible-roles](https://gitlab.com/dev.rachuna/artifacts/ansible-roles) |
+| GitLab Terraform Provider | [registry.terraform.io/providers/gitlabhq/gitlab](https://registry.terraform.io/providers/gitlabhq/gitlab/latest) |
+| HashiCorp Vault Provider | [registry.terraform.io/providers/hashicorp/vault](https://registry.terraform.io/providers/hashicorp/vault/latest) |
+| OpenTofu | [opentofu.org](https://opentofu.org) |
+| Ansible Docs | [docs.ansible.com](https://docs.ansible.com) |
+
+---
+
+## Contributions
+
+Jeśli masz pomysły na ulepszenia, zgłoś problemy, rozwidl repozytorium lub utwórz Merge Request. Wszystkie wkłady są mile widziane!
+[Contributions](CONTRIBUTING.md)
+
+---
 
 ## License
-For open source projects, say how it is licensed.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+[Licencja](LICENSE) oparta na zasadach Creative Commons BY-NC-SA 4.0, dostosowana do potrzeb projektu.
+
+---
+
+## Author Information
+
+| ![Maciej Rachuna](https://gitlab.com/uploads/-/system/user/avatar/8161705/avatar.png?width=120px) |
+|---------------------------------------------------------------------------------------------------|
+| [Maciej Rachuna](https://gitlab.commrachuna)                                                      |
