@@ -1,5 +1,7 @@
 # <img src=".gitlab/gitlab.png" alt="gitlab" height="30"/> Gitlab
 
+::include{file=.gitlab/badges.md}
+
 ::include{file=repositories.md}
 
 ---
@@ -49,7 +51,7 @@ Infrastruktura składa się z trzech dedykowanych maszyn GitLab Runner zlokalizo
 
 **Cache NFS:**
 
-```
+```bash
 storage.rachuna.dev:/volume1/GITLAB_RUNNER_CACHE → /cache (nfs4, rw, soft)
 ```
 
@@ -61,7 +63,7 @@ Wszystkie trzy runnery współdzielą wspólny cache NFS, co eliminuje pobierani
 
 ### Hierarchia GitLab (zarządzana przez `iac-gitlab`)
 
-```
+```bash
 dev.rachuna/                         [Main Group – visibility: public]
 │
 ├── gitlab-profile                       [Project – dokumentacja przestrzeni]
@@ -112,7 +114,7 @@ dev.rachuna/                         [Main Group – visibility: public]
 
 Wszystkie wrażliwe dane (tokeny, klucze SSH, certyfikaty TLS) pobierane są z Vault w czasie wykonania:
 
-```
+```bash
 vault-1005.rachuna.dev:8200
   └── dev.rachuna/
       ├── auth/gitlab.com          → GITLAB_TOKEN, GITLAB_SSH_KEY
@@ -137,7 +139,7 @@ External roles pobierane z `gitlab.com/dev.rachuna/artifacts/ansible-roles/` (we
 
 ## 📁 Struktura repozytorium
 
-```
+```bash
 gitlab-com/
 ├── gitlab-profile/          # Ten projekt – dokumentacja i portfolio
 │   ├── README.md            # Ten plik
@@ -190,62 +192,6 @@ gitlab-com/
 
 ---
 
-## 🔧 Quick Start
-
-### Wymagania wstępne
-
-- Dostęp do HashiCorp Vault (`vault-1005.rachuna.dev:8200`)
-- Token GitLab z uprawnieniami Owner dla grupy `dev.rachuna`
-- OpenTofu ≥ 1.10.5 lub Terraform ≥ 1.10.5 (dla `iac-gitlab`)
-- Ansible ≥ 2.11 (dla `ansible`)
-
-### iac-gitlab – zarządzanie strukturą GitLab
-
-```bash
-# 1. Klonuj repozytorium
-git clone https://gitlab.com/dev.rachuna/infrastructure/gitlab-com/iac-gitlab.git
-cd iac-gitlab
-
-# 2. Ustaw zmienne środowiskowe (Vault i GitLab)
-export VAULT_ADDR="https://vault-1005.rachuna.dev:8200"
-export VAULT_TOKEN="<token>"
-export GITLAB_TOKEN="<token>"
-
-# 3. Inicjalizacja OpenTofu
-tofu init
-
-# 4. Plan – podgląd zmian
-tofu plan
-
-# 5. Wdrożenie
-tofu apply
-```
-
-### ansible – konfiguracja GitLab Runnerów
-
-```bash
-# 1. Klonuj repozytorium
-git clone https://gitlab.com/dev.rachuna/infrastructure/gitlab-com/ansible.git
-cd ansible
-
-# 2. Instalacja external roles
-ansible-galaxy role install -f -r requirements.yml -p playbooks/roles
-
-# 3. Test połączenia z hostami
-ansible-playbook playbooks/test_connection.yml -i inventory/hosts.yml
-
-# 4. Dry-run (podgląd zmian)
-ansible-playbook playbooks/install.yml -i inventory/hosts.yml --check
-
-# 5. Pełna instalacja
-ansible-playbook playbooks/install.yml -i inventory/hosts.yml
-
-# 6. Uruchomienie wybranej roli
-ansible-playbook playbooks/install.yml -i inventory/hosts.yml -t gitlab-runner
-```
-
----
-
 ## 📚 External References
 
 | Zasób | URL |
@@ -261,21 +207,4 @@ ansible-playbook playbooks/install.yml -i inventory/hosts.yml -t gitlab-runner
 
 ---
 
-## Contributions
-
-Jeśli masz pomysły na ulepszenia, zgłoś problemy, rozwidl repozytorium lub utwórz Merge Request. Wszystkie wkłady są mile widziane!
-[Contributions](CONTRIBUTING.md)
-
----
-
-## License
-
-[Licencja](LICENSE) oparta na zasadach Creative Commons BY-NC-SA 4.0, dostosowana do potrzeb projektu.
-
----
-
-## Author Information
-
-| ![Maciej Rachuna](https://gitlab.com/uploads/-/system/user/avatar/8161705/avatar.png?width=120px) |
-|---------------------------------------------------------------------------------------------------|
-| [Maciej Rachuna](https://gitlab.commrachuna)                                                      |
+::include{file=.gitlab/footer.md}
