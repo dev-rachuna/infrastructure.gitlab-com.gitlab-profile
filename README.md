@@ -12,7 +12,7 @@ Projekt `gitlab-com` stanowi kompletną infrastrukturę-jako-kod (IaC) dla przes
 
 1. **Zarządzanie strukturą GitLab** (`iac-gitlab`) – deklaratywna definicja całej hierarchii grup, projektów, zmiennych CI/CD, etykiet, odznak i uprawnień dla organizacji `dev.rachuna` przy użyciu OpenTofu (Terraform-compatible).
 
-2. **Automatyzacja GitLab Runnerów** (`ansible`) – konfiguracja i hardening trzech dedykowanych maszyn CI/CD runner, które realizują pipelines dla projektów w ramach organizacji.
+2. **Automatyzacja GitLab Runnerów** (`gitlab-runner-deployment`) – konfiguracja i hardening trzech dedykowanych maszyn CI/CD runner, które realizują pipelines dla projektów w ramach organizacji.
 
 ### Cel projektu
 
@@ -75,7 +75,7 @@ dev.rachuna/                         [Main Group – visibility: public]
 ├── infrastructure/                      [Group – zarządzanie infrastrukturą IaC]
 │   ├── gitlab-com/                      [Subgroup – infrastruktura GitLab.com]
 │   │   ├── gitlab-profile               [Project – ten projekt]
-│   │   ├── ansible                      [Project – konfiguracja runnerów]
+│   │   ├── gitlab-runner-deployment     [Project – konfiguracja runnerów]
 │   │   └── iac-gitlab                   [Project – IaC struktury GitLab]
 │   ├── vault-rachuna-dev/               [Subgroup – IaC dla HashiCorp Vault]
 │   └── pve-rachuna-dev/                 [Subgroup – IaC dla Proxmox VE]
@@ -149,9 +149,9 @@ gitlab-com/
 │   ├── CONTRIBUTING.md
 │   └── LICENCE
 │
-├── ansible/                 # Automatyzacja konfiguracji GitLab Runner
+├── gitlab-runner-deployment/    # Automatyzacja konfiguracji GitLab Runner
 │   ├── playbooks/
-│   │   ├── install.yml      # Główny playbook
+│   │   ├── install.yml          # Główny playbook
 │   │   ├── test_connection.yml
 │   │   └── roles/
 │   │       ├── gitlab-runner/   # Local role
